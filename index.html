@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pista Livre</title>
+<meta name="claude:search" content="Jogo de direção livre em 3D, à noite e na horizontal. Liga-se o motor com a chave, usa-se pedais, câmbio e volante de toque, com velocímetro, dinheiro, gasolina e loja de carros.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--p:#10171ccc;--t:#f3ead8;--o:#e6bd7c;--v:#d4593c}
+body{margin:0;position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;background:#0b1224;color:var(--t);font:600 14px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+@media (orientation:portrait){body{width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}}
+#c{position:absolute;width:100%;height:100%}
+button,.b{position:absolute;background:var(--p);color:var(--t);border:2px solid #cfd3d6;font:600 14px system-ui,sans-serif;touch-action:none}
+button{width:54px;height:54px;border-radius:50%;bottom:12px;font-size:22px}
+#j{left:26px;bottom:78px;width:130px;height:130px;border-radius:50%}
+#k{position:absolute;left:37px;top:37px;width:52px;height:52px;border-radius:50%;border:2px solid var(--o)}
+#ac,#fr{width:62px;border-radius:10px;border-color:var(--o);font-size:12px;bottom:12px}
+#ac{right:24px;height:132px}#fr{right:96px;height:96px;border-color:var(--v)}
+#m{right:24px;top:56px;display:flex;flex-direction:column}
+#m button{position:static;width:54px;height:36px;border:0;border-radius:6px;background:var(--p);font-size:18px}
+#m button.on{color:#10171c;background:var(--o)}
+#painel{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);width:230px;height:112px}
+#info{position:absolute;right:92px;top:10px;text-align:right;text-shadow:0 0 4px #000}
+#av{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--p);padding:8px 14px;border-radius:8px;white-space:nowrap}
+#loja,#gas{width:auto;height:36px;border-radius:8px;font-size:14px;bottom:auto;left:16px;padding:0 12px}
+#loja{top:12px}#gas{top:56px}[hidden]{display:none!important}
+#menu{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:8px;padding-left:6%;background:linear-gradient(90deg,#05080cf2 30%,#05080c00 65%)}
+#menu h1{margin:0;font:800 46px/.95 "Roboto Condensed",system-ui,sans-serif;text-transform:uppercase;color:var(--o)}
+#regua{width:280px;height:10px;border-bottom:3px solid var(--t);background:repeating-linear-gradient(90deg,var(--t) 0 2px,#0000 2px 10px)}
+#menu button{position:static;width:280px;height:auto;min-height:48px;border-radius:4px 16px 16px 4px;border:0;border-left:4px solid var(--o);text-align:left;padding:6px 16px;font-size:18px}
+#menu small{display:block;font-size:12px;opacity:.75}
+#voltar{top:56px;right:90px;bottom:auto;width:40px;height:40px;font-size:18px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Cidade em 3D"></canvas>
+<div id="menu"><h1>Pista<br>Livre</h1><div id="regua"></div>
+<div id="itens" style="display:contents"><button id="car">Carreira<small></small></button><button id="liv">Modo livre<small>Tudo liberado e sem gastos</small></button><button id="op">Opções</button></div>
+<div id="opc" style="display:none"><button id="os"></button><button id="og"></button><button id="oz">Apagar carreira</button><button id="ov">Voltar</button></div></div>
+<button id="voltar" aria-label="Menu">☰</button><div id="av"></div><div id="info"></div>
+<button id="loja"></button><button id="gas">Abastecer</button>
+<div id="j" class="b" aria-label="Volante"><div id="k"></div></div>
+<button id="ch" style="left:16px" aria-label="Chave">🔑</button>
+<button id="bz" style="left:78px" aria-label="Buzina">📢</button>
+<canvas id="painel" width="460" height="224"></canvas>
+<div id="m" class="b" style="border:0;background:none"><button data-m="1">R</button><button data-m="0" class="on">N</button><button data-m="2">D</button></div>
+<button id="fa" style="right:174px;bottom:120px" aria-label="Farol">💡</button>
+<button id="cam" style="right:174px;bottom:62px;height:50px" aria-label="Câmera">📷</button>
+<button id="pk" style="right:174px;height:44px;border-color:var(--v)" aria-label="Freio de mão">Ⓟ</button>
+<button id="fr">Freio</button><button id="ac">Acelerar</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const CARROS=[{n:'Popular',p:0,cor:'#47705f',v:30},{n:'Sedã',p:300,cor:'#2457c5',v:38},{n:'Esportivo',p:1000,cor:'#c22a20',v:48}];
+let s={d:50,c:100,tem:1,atual:0};
+try{Object.assign(s,JSON.parse(localStorage.getItem('jogo')))}catch(e){}
+let livre=false,noMenu=true,mudo=false,leve=false;
+const salva=()=>{if(livre)return;try{localStorage.setItem('jogo',JSON.stringify(s))}catch(e){}};
+if(!window.THREE){$('av').textContent='Sem conexão: o 3D não carregou';throw 0}
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const cena=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,2,.1,400);
+cena.background=new THREE.Color('#0b1224');cena.fog=new THREE.Fog('#0b1224',60,220);
+cena.add(new THREE.HemisphereLight('#8ea2d0','#20261c',.7));
+const mat=c=>new THREE.MeshPhongMaterial({color:c}),luz=c=>new THREE.MeshBasicMaterial({color:c});
+function poe(g,m,x,y,z,pai=cena){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);pai.add(o);return o}
+const cx=(l,a,c)=>new THREE.BoxGeometry(l,a,c);
+const chao=(l,c,cor,x,y,z)=>{const o=poe(new THREE.PlaneGeometry(l,c,l/3|0||1,c/3|0||1),mat(cor),x,y,z);o.rotation.x=-Math.PI/2};
+chao(360,360,'#26371f',0,0,0);
+for(const p of[-60,0,60]){chao(10,320,'#363a40',p,.03,0);chao(320,10,'#363a40',0,.04,p);
+  for(let q=-155;q<160;q+=8){poe(cx(.2,.02,3),luz('#b9b9a8'),p,.06,q);poe(cx(3,.02,.2),luz('#b9b9a8'),q,.07,p)}
+  for(let q=-135;q<150;q+=30){poe(cx(.2,5,.2),mat('#555555'),p+6.5,2.5,q);poe(new THREE.SphereGeometry(.4,8,6),luz('#ffe7a8'),p+6.5,5.2,q)}}
+const muros=[];
+function predio(x,z,l,a,c,cor){poe(cx(l,a,c),mat(cor),x,a/2,z);muros.push([x,z,l/2+1.4,c/2+1.4]);
+  for(let y=2;y<a-1;y+=2.5)poe(cx(l*.7,.7,c+.1),luz('#d9b866'),x,y,z)}
+for(const x of[-90,-30,30,90])for(const z of[-90,-30,30,90])predio(x,z,14+(x+z&7),5+Math.abs(x*7+z*3)%9,14,['#8d8578','#6f7f8c','#9a6b57'][Math.abs(x+2*z)/30%3|0]);
+predio(16,-16,8,3,8,'#e0b12f');
+function carro(cor){
+  const g=new THREE.Group(),brilho=(c,n=90)=>new THREE.MeshPhongMaterial({color:c,shininess:n,specular:'#888888'});
+  const tinta=brilho(cor),cromo=brilho('#c9ced3',140),vidro=brilho('#14222e',160),pneu=mat('#101010');
+  function perfil(desenha,l,borda,m,y){const f=new THREE.Shape();desenha(f);
+    const e=new THREE.ExtrudeGeometry(f,{depth:l,curveSegments:20,bevelThickness:borda,bevelSize:borda*.7,bevelSegments:6});
+    e.translate(0,0,-l/2);e.rotateY(Math.PI/2);poe(e,m,0,y,0,g)}
+  perfil(f=>{f.moveTo(-2.1,0);f.lineTo(-1.98,0);f.absarc(-1.3,0,.68,Math.PI,0,true);f.lineTo(.62,0);f.absarc(1.3,0,.68,Math.PI,0,true);f.lineTo(2.1,0);
+    f.quadraticCurveTo(2.35,.55,1.8,.72);f.quadraticCurveTo(1.3,.92,.8,.86);f.lineTo(-1.1,.9);f.quadraticCurveTo(-2.25,.85,-2.1,0)},1.4,.22,tinta,.45);
+  perfil(f=>{f.moveTo(-1.15,0);f.bezierCurveTo(-1,.75,-.6,.82,-.1,.82);f.bezierCurveTo(.5,.82,.7,.45,1.05,0)},1.15,.15,vidro,1.25);
+  perfil(f=>{f.moveTo(-.85,.62);f.quadraticCurveTo(-.15,1,.55,.62);f.quadraticCurveTo(-.15,.74,-.85,.62)},1.25,.1,tinta,1.45);
+  poe(cx(1.48,.75,.1),tinta,0,1.75,.15,g);
+  const cil=(r,l,m,x,y,z)=>{poe(new THREE.CylinderGeometry(r,r,l,24),m,x,y,z,g).rotation.z=Math.PI/2};
+  for(const x of[-.88,.88])for(const z of[-1.3,1.3]){
+    cil(.47,.32,pneu,x,.47,z);cil(.29,.34,cromo,x,.47,z);
+    poe(new THREE.SphereGeometry(.14,12,8),cromo,x*1.2,.47,z,g)}
+  cil(.09,1.9,cromo,0,.6,-2.4);cil(.09,1.9,cromo,0,.6,2.3);
+  for(const x of[-.58,.58]){
+    poe(new THREE.SphereGeometry(.22,16,12),cromo,x,.95,-2.22,g);
+    poe(new THREE.SphereGeometry(.17,16,12),luz('#fff6d0'),x,.95,-2.32,g);
+    poe(new THREE.SphereGeometry(.14,12,8),luz('#ff3b30'),x,.95,2.18,g)}
+  for(let i=0;i<3;i++)poe(cx(.6,.04,.06),cromo,0,.82+i*.09,-2.38,g);
+  for(const x of[-.98,.98]){poe(cx(.04,.07,1.2),cromo,x,1.05,0,g);poe(new THREE.SphereGeometry(.1,10,8),cromo,x*1.04,1.45,-.95,g)}
+  const f=new THREE.SpotLight('#fff2cc',2,50,.55,.6);f.position.set(0,1.2,-2);f.target.position.set(0,0,-14);g.add(f,f.target);g.farol=f;
+  cena.add(g);return g;
+}
+let eu=carro(CARROS[s.atual].cor),h=0,v=0,ligado=false,marcha=0,vol=0,ac=0,fr=0,freioMao=false,farol=true,vista=0,andado=0,antes,aviso='',ate=0;
+eu.position.set(2.5,0,20);
+const diz=t=>{aviso=t;ate=performance.now()+2500};
+function segura(id,f){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);f(1)};b.onpointerup=b.onpointercancel=()=>f(0)}
+segura('ac',n=>ac=n);segura('fr',n=>fr=n);
+const j=$('j');
+function gira(e){const r=j.getBoundingClientRect(),em=innerHeight>innerWidth;
+  const d=em?e.clientY-r.top-r.height/2:e.clientX-r.left-r.width/2;vol=Math.max(-1,Math.min(1,d/45));$('k').style.left=37+vol*35+'px'}
+j.onpointerdown=e=>{j.setPointerCapture(e.pointerId);gira(e)};
+j.onpointermove=e=>{if(j.hasPointerCapture(e.pointerId))gira(e)};
+j.onpointerup=j.onpointercancel=()=>{vol=0;$('k').style.left='37px'};
+function liga(){if(!ligado&&s.c<=0)return diz('Sem gasolina');ligado=!ligado;salva()}
+$('ch').onclick=liga;
+function engata(m){if(Math.abs(v)>1&&m)return diz('Pare antes de trocar a marcha');marcha=m;
+  document.querySelectorAll('#m button').forEach(b=>b.className=+b.dataset.m===m?'on':'')}
+document.querySelectorAll('#m button').forEach(b=>b.onclick=()=>engata(+b.dataset.m));
+$('fa').onclick=()=>farol=!farol;$('cam').onclick=()=>vista=(vista+1)%3;
+$('pk').onclick=()=>{freioMao=!freioMao;diz(freioMao?'Freio de mão puxado':'Freio de mão solto')};
+let som;$('bz').onclick=()=>{if(mudo)return;try{som=som||new AudioContext();const o=som.createOscillator(),g=som.createGain();o.type='square';o.frequency.value=380;g.gain.value=.08;o.connect(g).connect(som.destination);o.start();o.stop(som.currentTime+.4)}catch(e){}};
+$('gas').onclick=()=>{const n=Math.min(Math.ceil(100-s.c),s.d*2);if(n>0){s.c=Math.min(100,s.c+n);s.d-=Math.ceil(n/2)}else s.c=Math.max(s.c,25);salva()};
+$('loja').onclick=()=>{const p=CARROS[s.tem];
+  if(p){if(s.d<p.p)return diz('Falta dinheiro');s.d-=p.p;s.atual=s.tem++}else s.atual=(s.atual+1)%CARROS.length;
+  const pos=eu.position;cena.remove(eu);eu=carro(CARROS[s.atual].cor);eu.position.copy(pos);salva()};
+const tecla=(e,n)=>{const k=e.key;if(k==='ArrowUp')ac=n;if(k==='ArrowDown')fr=n;if(k==='ArrowLeft')vol=-n;if(k==='ArrowRight')vol=n;
+  if(n&&!e.repeat){if(k==='e')liga();if(k==='r')engata(1);if(k==='n')engata(0);if(k==='d')engata(2)}};
+onkeydown=e=>tecla(e,1);onkeyup=e=>tecla(e,0);
+function resumo(){let d={d:50,tem:1,atual:0};try{Object.assign(d,JSON.parse(localStorage.getItem('jogo')))}catch(e){}
+  $('car').querySelector('small').textContent='R$ '+d.d+' · '+CARROS[d.atual].n}
+function opcoes(ver){$('itens').style.display=ver?'none':'contents';$('opc').style.display=ver?'contents':'none';
+  $('os').textContent='Som: '+(mudo?'desligado':'ligado');$('og').textContent='Gráficos: '+(leve?'leves':'normais');$('oz').textContent='Apagar carreira'}
+function entra(l){
+  livre=l;s={d:50,c:100,tem:1,atual:0};
+  if(l)s={d:999999,c:100,tem:CARROS.length,atual:s.atual};else try{Object.assign(s,JSON.parse(localStorage.getItem('jogo')))}catch(e){}
+  cena.remove(eu);eu=carro(CARROS[s.atual].cor);eu.position.set(2.5,0,20);h=v=andado=0;ligado=false;engata(0);noMenu=false;$('menu').style.display='none';
+}
+$('car').onclick=()=>entra(false);$('liv').onclick=()=>entra(true);
+$('voltar').onclick=()=>{salva();ligado=false;v=ac=fr=vol=0;noMenu=true;$('menu').style.display='flex';opcoes(false);resumo()};
+$('op').onclick=()=>opcoes(true);$('ov').onclick=()=>opcoes(false);
+$('os').onclick=()=>{mudo=!mudo;opcoes(true)};
+$('og').onclick=()=>{leve=!leve;R.setPixelRatio(leve?1:Math.min(devicePixelRatio,1.5));R.setSize($('c').clientWidth,$('c').clientHeight,false);opcoes(true)};
+$('oz').onclick=e=>{const b=$('oz');if(b.textContent==='Toque de novo para apagar'){try{localStorage.removeItem('jogo')}catch(e){}resumo();b.textContent='Carreira apagada'}else b.textContent='Toque de novo para apagar'};
+resumo();opcoes(false);
+const p=$('painel').getContext('2d');
+function relogio(x,val,max,txt,un){
+  p.fillStyle='#10171c';p.strokeStyle='#cfd3d6';p.lineWidth=4;p.beginPath();p.arc(x,112,106,0,7);p.fill();p.stroke();
+  const a=Math.PI*(.75+1.5*Math.min(1,val/max));
+  p.strokeStyle='#f3ead8';for(let i=0;i<=10;i++){const t=Math.PI*(.75+.15*i);p.beginPath();p.moveTo(x+Math.cos(t)*82,112+Math.sin(t)*82);p.lineTo(x+Math.cos(t)*96,112+Math.sin(t)*96);p.stroke()}
+  p.strokeStyle='#ff8a3d';p.lineWidth=6;p.beginPath();p.moveTo(x,112);p.lineTo(x+Math.cos(a)*78,112+Math.sin(a)*78);p.stroke();
+  p.fillStyle='#f3ead8';p.textAlign='center';p.font='700 36px system-ui';p.fillText(txt,x,180);p.font='600 18px system-ui';p.fillText(un,x,202);
+}
+function quadro(t){
+  const dt=Math.min((t-antes)/1000,.05);antes=t;
+  const max=marcha===1?8:CARROS[s.atual].v;
+  let m=Math.abs(v);
+  if(ligado&&marcha&&ac&&!freioMao)m=Math.min(max,m+(max/4)*(1-m/max*.7)*dt);
+  m=Math.max(0,m-(2+fr*22+freioMao*16)*dt*(ac&&!fr&&!freioMao&&ligado&&marcha?0:1));
+  if(marcha)v=(marcha===1?-1:1)*m;else v=Math.sign(v)*m;
+  h-=vol*1.7*Math.max(-1,Math.min(1,v/8))*dt;
+  const fx=-Math.sin(h),fz=-Math.cos(h),q=eu.position,nx=q.x+fx*v*dt,nz=q.z+fz*v*dt;
+  if(Math.abs(nx)>160||Math.abs(nz)>160||muros.some(w=>Math.abs(nx-w[0])<w[2]&&Math.abs(nz-w[1])<w[3])){
+    if(Math.abs(v)>6&&!livre){s.d=Math.max(0,s.d-20);diz('Bateu! Conserto: R$ 20');salva()}v=0}
+  else{q.x=nx;q.z=nz}
+  eu.rotation.y=h;eu.farol.intensity=farol?2:0;
+  andado+=Math.abs(v)*dt;if(andado>=50){andado-=50;s.d++;salva()}
+  if(ligado&&!livre){s.c=Math.max(0,s.c-(.15+ac*.8)*dt);if(!s.c){ligado=false;diz('Acabou a gasolina');salva()}}
+  const [atras,alto]=[[9,4.2],[15,8],[1,40]][vista];
+  cam.position.set(q.x-fx*atras,alto,q.z-fz*atras);cam.lookAt(q.x+fx*3,1,q.z+fz*3);
+  const c=$('c'),w=c.clientWidth,a=c.clientHeight,pr=R.getPixelRatio();
+  if(c.width!==Math.floor(w*pr)||c.height!==Math.floor(a*pr)){R.setSize(w,a,false);cam.aspect=w/a;cam.updateProjectionMatrix()}
+  if(noMenu){cam.position.set(q.x-1,2.6,q.z-7.5);cam.lookAt(q.x+2.8,.8,q.z)}
+  R.render(cena,cam);
+  p.clearRect(0,0,460,224);
+  relogio(112,ligado?900+(Math.abs(v)/max*4+ac*1.5)*1000:0,8000,ligado?'ON':'OFF','rpm');
+  relogio(348,Math.abs(v)*3.6,200,Math.round(Math.abs(v)*3.6),'km/h');
+  const parado=!ligado&&Math.abs(v)<.1,prox=CARROS[s.tem];
+  $('loja').hidden=!parado;$('gas').hidden=!parado||s.c>=100;
+  $('loja').textContent=prox?'Comprar '+prox.n+': R$ '+prox.p:'Trocar carro';
+  $('info').textContent=(livre?'Modo livre':'R$ '+s.d)+' | Gasolina '+Math.ceil(s.c)+'%';
+  $('av').textContent=t<ate?aviso:!ligado?'Gire a chave para ligar o motor':!marcha?'Engate D ou R':'';
+  $('av').hidden=!$('av').textContent;
+  requestAnimationFrame(quadro);
+}
+requestAnimationFrame(t=>{antes=t;quadro(t)});
+</script>
+</body>
+</html>
